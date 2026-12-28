@@ -1,0 +1,33 @@
+---
+import { LAST_READ_KEY } from '../../lib/readingProgress';
+---
+
+<div data-resume-reading hidden>
+	<div class="mt-3 flex items-center justify-between gap-3">
+		<div class="min-w-0 text-sm opacity-70">
+			前回：<span data-resume-label></span>
+		</div>
+		<a data-resume-link class="btn btn-sm btn-outline shrink-0" href="/viewer">続きから読む</a>
+	</div>
+</div>
+
+<script is:inline define:vars={{ LAST_READ_KEY }}>
+	(() => {
+		const show = () => {
+			let saved;
+			try {
+				saved = JSON.parse(localStorage.getItem(LAST_READ_KEY) ?? 'null');
+			} catch {}
+			if (typeof saved?.page !== 'string' || typeof saved?.label !== 'string') return;
+
+			document.querySelectorAll('[data-resume-reading]').forEach((el) => {
+				el.querySelector('[data-resume-label]').textContent = saved.label;
+				el.querySelector('[data-resume-link]').href = `/viewer?page=${encodeURIComponent(saved.page)}`;
+				el.hidden = false;
+			});
+		};
+		show();
+		// ブラウザの「戻る」で復元されたページでも最新の位置にする
+		window.addEventListener('pageshow', show);
+	})();
+</script>

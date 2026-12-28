@@ -1,6 +1,7 @@
 ---
 import ContentColumn from './widget/ContentColumn.astro';
 import LatestEpisodeCard from './widget/LatestEpisodeCard.astro';
+import ResumeReading from './widget/ResumeReading.astro';
 import { getMangaEpisodes } from '../lib/mangaData';
 
 const episodes = getMangaEpisodes();
@@ -26,6 +27,7 @@ function pickHero() {
 
 const hero = pickHero();
 const latest = episodes.at(-1);
+const first = episodes[0];
 ---
 
 <ContentColumn>
@@ -55,6 +57,10 @@ const latest = episodes.at(-1);
 						includeTitle
 						buttonClass="btn btn-sm btn-primary"
 					/>
+					<ResumeReading />
+					<div class="mt-3 text-right">
+						<a class="link text-sm" href={`/viewer?page=${first.Index}`}>はじめから読む</a>
+					</div>
 				</div>
 			) : null
 		}

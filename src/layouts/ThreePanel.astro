@@ -45,6 +45,7 @@ const hasDrawer = Astro.slots.has('drawer');
 ---
 
 <Layout title={pageTitle} description={description} image={image}>
+	<slot name="page-data" />
 	<div class="site-modern min-h-screen bg-base-100">
 		<!-- Desktop: left sidebar + expanded content -->
 		<div class="hidden lg:block">

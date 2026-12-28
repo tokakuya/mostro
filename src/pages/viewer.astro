@@ -1,11 +1,11 @@
 ---
 import ContentColumn from '../components/widget/ContentColumn.astro';
 import ThreePanel from '../layouts/ThreePanel.astro';
-import ViewerContent from '../components/ViewerContent.vue';
-import VintageViewerContent from '../components/VintageViewerContent.vue';
+import ViewerIsland from '../components/ViewerIsland.vue';
 import { getMangaEpisodes } from '../lib/mangaData';
 
-const mangaEpisodes = getMangaEpisodes();
+// </script> などでタグが閉じないよう < をエスケープして1度だけ埋め込む
+const mangaJson = JSON.stringify(getMangaEpisodes()).replaceAll('<', '\\u003c');
 ---
 
 <ThreePanel
@@ -13,12 +13,13 @@ const mangaEpisodes = getMangaEpisodes();
 	description="4コマ漫画「桃色CODE」を1話から最新話まで読めるビューアーページです。"
 	contentVariant="viewer"
 >
-	<div class="viewer-modern">
+	<script is:inline slot="page-data" type="application/json" id="manga-data" set:html={mangaJson} />
+	<div class="viewer-modern w-full">
 		<ContentColumn class="border border-base-300 bg-base-100">
-			<ViewerContent client:only="vue" mangaEpisodes={mangaEpisodes} />
+			<ViewerIsland client:only="vue" variant="modern" />
 		</ContentColumn>
 	</div>
 	<div class="viewer-vintage">
-		<VintageViewerContent client:only="vue" mangaEpisodes={mangaEpisodes} />
+		<ViewerIsland client:only="vue" variant="vintage" />
 	</div>
 </ThreePanel>
