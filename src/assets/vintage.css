@@ -218,15 +218,6 @@ html[data-vintage='true'] body {
 	resize: vertical;
 }
 
-/* Viewer visibility */
-html:not([data-vintage='true']) .viewer-vintage {
-	display: none !important;
-}
-
-html[data-vintage='true'] .viewer-modern {
-	display: none !important;
-}
-
 /* Vintage viewer (4koma/*.html 風: 1話分の画像を個別表示) */
 .vintage-viewer-content {
 	padding: 0;

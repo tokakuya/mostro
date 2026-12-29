@@ -1,20 +1,21 @@
 <template>
-  <div class="viewer-content">
+  <div ref="root" class="viewer-content">
     <div v-if="canShowBefore" class="nav-row">
       <button class="btn-nav" type="button" @click="beforeContent">▲前のお話▲</button>
     </div>
 
-    <div v-for="{ index: i, page } in visiblePages" :key="`ep-${i}`" class="episode-block">
+    <div v-for="{ index: i, page } in visiblePages" :key="`ep-${i}`" class="episode-block" :data-episode-position="i">
+      <h2 class="episode-title">{{ episodeLabel(page) }}</h2>
       <img
         v-for="(name, j) in page.ImageUrl"
         :key="`img-${i}-${j}`"
-        :src="toImageSrc(page, name)"
-        :data-fallback-src="toFallbackImageSrc(page, name)"
-        :alt="`第${page.Index}話 ${page.Title}`"
+        :src="name"
+        :width="page.ImageSize[j]?.[0]"
+        :height="page.ImageSize[j]?.[1]"
+        :alt="`${episodeLabel(page)} ${j + 1}枚目`"
         class="img4koma"
         :loading="i === range.max ? 'eager' : 'lazy'"
         decoding="async"
-        @error="onImageError"
       />
     </div>
 
@@ -27,13 +28,19 @@
       >
         ▼続きを表示▼
       </button>
+      <template v-else>
+        <p class="end-note">ここまでが最新話です</p>
+        <a class="btn-nav" href="/">TOPへ戻る</a>
+      </template>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import type { MangaEpisode } from '../lib/mangaData';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import type { MangaEpisode, ViewerEpisode } from '../lib/mangaData';
+import { formatEpisodeLabel } from '../lib/episodeLabel';
+import { saveLastRead, setEpisodeDocumentTitle } from '../lib/readingProgress';
 
 function debounce<T extends (...args: any[]) => void>(fn: T, wait: number) {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -45,7 +52,7 @@ function debounce<T extends (...args: any[]) => void>(fn: T, wait: number) {
 
 const props = withDefaults(
   defineProps<{
-    mangaEpisodes: MangaEpisode[];
+    mangaEpisodes: ViewerEpisode[];
     initialPage?: string;
   }>(),
   {
@@ -55,6 +62,9 @@ const props = withDefaults(
 
 const pages = computed(() => props.mangaEpisodes ?? []);
 const visibleIndices = ref<number[]>(createInitialIndices(resolvePageParam(), pages.value));
+
+const root = ref<HTMLElement>();
+const currentIndex = ref(visibleIndices.value[0]);
 
 const range = computed(() => {
   if (visibleIndices.value.length === 0) {
@@ -102,14 +112,7 @@ function preloadEpisodeByIndex(index: number) {
   for (const name of page.ImageUrl) {
     const img = new Image();
     img.decoding = 'async';
-    const primary = toImageSrc(page, name);
-    const fallback = toFallbackImageSrc(page, name);
-    img.onerror = () => {
-      if (!fallback) return;
-      const fallbackUrl = new URL(fallback, window.location.origin).href;
-      if (img.src !== fallbackUrl) img.src = fallback;
-    };
-    img.src = primary;
+    img.src = name;
   }
 }
 
@@ -132,6 +135,10 @@ watch(
   { immediate: true },
 );
 
+function episodeLabel(episode: MangaEpisode) {
+  return formatEpisodeLabel(episode, { includeTitle: true });
+}
+
 function addContent(step = 1) {
   if (pages.value.length === 0 || !canShowAfter.value) return;
   visibleIndices.value.push(range.value.max + step);
@@ -140,6 +147,7 @@ function addContent(step = 1) {
 function beforeContent() {
   if (pages.value.length === 0 || !canShowBefore.value) return;
   visibleIndices.value.unshift(range.value.min - 1);
+  nextTick(updateCurrentEpisode);
 }
 
 function bottomVisible() {
@@ -149,9 +157,42 @@ function bottomVisible() {
   return visible + scrollY + 2 >= pageHeight || pageHeight < visible;
 }
 
+/** 画面の上から 40% の位置にある話を「いま読んでいる話」とみなす */
+function updateCurrentEpisode() {
+  if (!canShowAfter.value && bottomVisible()) {
+    currentIndex.value = range.value.max;
+    return;
+  }
+  const line = window.innerHeight * 0.4;
+  let current = range.value.min;
+  for (const block of root.value?.querySelectorAll<HTMLElement>('[data-episode-position]') ?? []) {
+    if (block.getBoundingClientRect().top > line) break;
+    current = Number(block.dataset.episodePosition);
+  }
+  currentIndex.value = current;
+}
+
 const onScroll = debounce(() => {
+  updateCurrentEpisode();
   if (bottomVisible()) addContent();
 }, 200);
+
+watch(
+  currentIndex,
+  (index, previous) => {
+    const episode = pages.value[index];
+    if (!episode) return;
+    setEpisodeDocumentTitle(episode);
+    saveLastRead(episode);
+
+    // 開いた直後は ?page=latest などの URL をそのまま残し、別の話へ進んだときだけ書き換える
+    if (previous === undefined) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set('page', String(episode.Index));
+    window.history.replaceState(window.history.state, '', url);
+  },
+  { immediate: true },
+);
 
 onMounted(() => window.addEventListener('scroll', onScroll, { passive: true }));
 onUnmounted(() => window.removeEventListener('scroll', onScroll));
@@ -162,51 +203,6 @@ watch(
     visibleIndices.value = createInitialIndices(resolvePageParam(), pages.value);
   },
 );
-
-function toImageSrc(page: MangaEpisode, filename: string) {
-  if (isAbsoluteImageUrl(filename)) return filename;
-  const { deployPath } = buildImagePaths(page, filename);
-  return deployPath;
-}
-
-function toFallbackImageSrc(page: MangaEpisode, filename: string) {
-  if (isAbsoluteImageUrl(filename)) return filename;
-  const { devPath } = buildImagePaths(page, filename);
-  return devPath;
-}
-
-function isAbsoluteImageUrl(path: string) {
-  return path.startsWith('/') || path.startsWith('http://') || path.startsWith('https://');
-}
-
-function buildImagePaths(page: MangaEpisode, filename: string) {
-  const folder = encodeURIComponent(`${page.Index}_${page.Title}`);
-  const file = encodeURIComponent(filename);
-  const deploy = `/manga/${folder}/${file}`;
-  const dev = `/src/assets/manga/${folder}/${file}`;
-
-  // dev中は /src/assets/manga を優先、build後は /manga を優先
-  const primary = import.meta.env.DEV ? dev : deploy;
-  const fallback = import.meta.env.DEV ? deploy : dev;
-
-  return {
-    deployPath: primary,
-    devPath: fallback,
-  };
-}
-
-function onImageError(event: Event) {
-  const img = event.currentTarget as HTMLImageElement | null;
-  if (!img) return;
-
-  const fallback = img.dataset.fallbackSrc;
-  if (!fallback) return;
-
-  const currentPath = new URL(img.src, window.location.origin).pathname;
-  if (currentPath === fallback) return;
-
-  img.src = fallback;
-}
 
 defineOptions({
   name: 'ViewerContent',
@@ -249,7 +245,20 @@ function resolvePageParam(): string {
 
 .img4koma {
   width: 100%;
+  height: auto;
   display: block;
+}
+
+.episode-title {
+  padding: 8px 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.end-note {
+  margin-bottom: 10px;
+  font-size: 12px;
+  opacity: 0.7;
 }
 
 .nav-row {
@@ -262,7 +271,8 @@ function resolvePageParam(): string {
   background: var(--color-base-100);
   color: var(--color-base-content);
   border-radius: 9999px;
-  padding: 4px 10px;
+  display: inline-block;
+  padding: 8px 16px;
   font-size: 12px;
   cursor: pointer;
 }

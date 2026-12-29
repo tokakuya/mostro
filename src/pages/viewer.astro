@@ -1,11 +1,10 @@
 ---
 import ContentColumn from '../components/widget/ContentColumn.astro';
 import ThreePanel from '../layouts/ThreePanel.astro';
-import ViewerContent from '../components/ViewerContent.vue';
-import VintageViewerContent from '../components/VintageViewerContent.vue';
-import { getMangaEpisodes } from '../lib/mangaData';
+import ViewerSwitch from '../components/ViewerSwitch.vue';
+import { getViewerEpisodes } from '../lib/mangaData';
 
-const mangaEpisodes = getMangaEpisodes();
+const mangaEpisodes = getViewerEpisodes();
 ---
 
 <ThreePanel
@@ -13,12 +12,9 @@ const mangaEpisodes = getMangaEpisodes();
 	description="4コマ漫画「桃色CODE」を1話から最新話まで読めるビューアーページです。"
 	contentVariant="viewer"
 >
-	<div class="viewer-modern">
-		<ContentColumn class="border border-base-300 bg-base-100">
-			<ViewerContent client:only="vue" mangaEpisodes={mangaEpisodes} />
-		</ContentColumn>
-	</div>
-	<div class="viewer-vintage">
-		<VintageViewerContent client:only="vue" mangaEpisodes={mangaEpisodes} />
-	</div>
+	<ContentColumn class="border border-base-300 bg-base-100">
+		<ViewerSwitch client:only="vue" mode="modern" mangaEpisodes={mangaEpisodes} />
+		<noscript><p class="p-4 text-sm">漫画の表示には JavaScript を有効にしてください。</p></noscript>
+	</ContentColumn>
+	<ViewerSwitch slot="vintage" client:only="vue" mode="vintage" mangaEpisodes={mangaEpisodes} />
 </ThreePanel>

@@ -16,6 +16,10 @@ export type MangaEpisode = {
 	ImageUrl: string[];
 };
 
+export type ViewerEpisode = MangaEpisode & {
+	ImageSize: (readonly [width: number, height: number])[];
+};
+
 function buildEpisodes(): MangaEpisode[] {
 	const episodeMap: Record<string, MangaEpisode> = {};
 	const pageKeyMap: Record<string, string[]> = {};
@@ -72,10 +76,15 @@ export function getMangaEpisodes(): MangaEpisode[] {
 	return cachedEpisodes;
 }
 
-export function formatEpisodeLabel(
-	episode: MangaEpisode,
-	options: { includeTitle?: boolean } = {},
-): string {
-	const label = `第${episode.Index}話`;
-	return options.includeTitle ? `${label} ${episode.Title}` : label;
+/** ビューアー用。読み込み前から画像の高さを確保できるよう、各画像の [幅, 高さ] を付ける */
+export function getViewerEpisodes(): ViewerEpisode[] {
+	const sizes = new Map(
+		Object.values(mangaImages).map(({ default: image }) => [image.src, [image.width, image.height] as const]),
+	);
+	return getMangaEpisodes().map((episode) => ({
+		...episode,
+		ImageSize: episode.ImageUrl.map((url) => sizes.get(url)!),
+	}));
 }
+
+export { formatEpisodeLabel } from './episodeLabel';

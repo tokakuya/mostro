@@ -1,6 +1,7 @@
 ---
 import ContentColumn from './widget/ContentColumn.astro';
 import LatestEpisodeCard from './widget/LatestEpisodeCard.astro';
+import ReadingStart from './widget/ReadingStart.astro';
 import { getMangaEpisodes } from '../lib/mangaData';
 
 const episodes = getMangaEpisodes();
@@ -55,6 +56,7 @@ const latest = episodes.at(-1);
 						includeTitle
 						buttonClass="btn btn-sm btn-primary"
 					/>
+					<ReadingStart episodes={episodes} />
 				</div>
 			) : null
 		}

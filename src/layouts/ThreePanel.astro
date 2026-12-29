@@ -4,7 +4,6 @@ import LatestEpisodeCard from '../components/widget/LatestEpisodeCard.astro';
 import EpisodeList from '../components/widget/EpisodeList.astro';
 import MobileFooter from '../components/widget/MobileFooter.astro';
 import MobileHeader from '../components/widget/MobileHeader.astro';
-import ContentColumn from '../components/widget/ContentColumn.astro';
 import SiteLogo from '../components/widget/SiteLogo.astro';
 import SiteFooter from '../components/widget/SiteFooter.astro';
 import SiteNav from '../components/widget/SiteNav.astro';
@@ -40,18 +39,18 @@ const latest = episodes.at(-1);
 
 const hasLeft = Astro.slots.has('left');
 const hasMobileFooter = Astro.slots.has('mobile-footer');
-const hasMobile = Astro.slots.has('mobile');
 const hasDrawer = Astro.slots.has('drawer');
 ---
 
 <Layout title={pageTitle} description={description} image={image}>
-	<div class="site-modern min-h-screen bg-base-100">
-		<!-- Desktop: left sidebar + expanded content -->
-		<div class="hidden lg:block">
-			<div
-				class="mx-auto grid w-full max-w-6xl grid-cols-1 gap-6 p-6 lg:grid-cols-[220px_1fr]"
-			>
-				<aside class="flex flex-col gap-6">
+	<!-- スロットは 1 回だけ描画する（PC / スマホで分けるとビューアーが重複してマウントされる） -->
+	<div class="site-modern drawer drawer-end min-h-screen bg-base-100">
+		<input id={drawerId} type="checkbox" class="drawer-toggle lg:hidden" aria-label="メニューを開く" />
+		<div class="drawer-content">
+			<MobileHeader drawerId={drawerId} siteTitle={siteTitle} />
+
+			<div class="mx-auto w-full max-w-6xl lg:grid lg:grid-cols-[220px_1fr] lg:gap-6 lg:p-6">
+				<aside class="hidden lg:flex flex-col gap-6">
 					{
 						hasLeft ? (
 							<slot name="left" />
@@ -81,63 +80,45 @@ const hasDrawer = Astro.slots.has('drawer');
 					}
 				</aside>
 
-				<main class="min-w-0 flex justify-center">
+				<main class="min-w-0">
 					<slot />
 				</main>
 			</div>
 
-			<SiteFooter />
+			<div class="mx-auto w-full max-w-[820px] pb-10 lg:hidden">
+				{hasMobileFooter ? <slot name="mobile-footer" /> : <MobileFooter />}
+			</div>
+			<SiteFooter class="hidden lg:block" />
 		</div>
 
-		<!-- Mobile: header + drawer -->
-		<div class="lg:hidden">
-			<div class="drawer drawer-end">
-				<input id={drawerId} type="checkbox" class="drawer-toggle" />
-				<div class="drawer-content">
-					<MobileHeader drawerId={drawerId} siteTitle={siteTitle} />
+		<div class="drawer-side z-20 lg:hidden">
+			<label for={drawerId} aria-label="close sidebar" class="drawer-overlay"></label>
+			<div class="min-h-full w-80 bg-base-100 p-4">
+				{
+					hasDrawer ? (
+						<slot name="drawer" />
+					) : (
+						<>
+							<SiteNav class="p-2" />
 
-					<main class="pb-10">
-						<ContentColumn>
-							{hasMobile ? <slot name="mobile" /> : <slot />}
+							<EpisodeList
+								episodes={episodes}
+								summaryLabel="一覧"
+								maxHeightClass="max-h-[50vh]"
+								class="mt-6 border border-base-300 bg-base-100"
+								summaryClass="cursor-pointer select-none px-4 py-3 text-sm font-semibold"
+							/>
 
-							{
-								hasMobileFooter ? <slot name="mobile-footer" /> : <MobileFooter />
-							}
-						</ContentColumn>
-					</main>
-				</div>
-
-				<div class="drawer-side">
-					<label for={drawerId} aria-label="close sidebar" class="drawer-overlay"></label>
-					<div class="min-h-full w-80 bg-base-100 p-4">
-						{
-							hasDrawer ? (
-								<slot name="drawer" />
-							) : (
-								<>
-									<SiteNav class="p-2" />
-
-									<EpisodeList
-										episodes={episodes}
-										summaryLabel="話数"
-										showTitle={false}
-										maxHeightClass="max-h-[50vh]"
-										class="mt-6 border border-base-300 bg-base-100"
-										summaryClass="cursor-pointer select-none px-4 py-3 text-sm font-semibold"
-									/>
-
-									<SiteSettings class="mt-6" />
-								</>
-							)
-						}
-					</div>
-				</div>
+							<SiteSettings class="mt-6" />
+						</>
+					)
+				}
 			</div>
 		</div>
 	</div>
 
 	<VintageShell episodes={episodes} contentVariant={contentVariant}>
-		{contentVariant === 'top' ? <VintageTopContent /> : <slot />}
+		{contentVariant === 'top' ? <VintageTopContent /> : <slot name="vintage" />}
 	</VintageShell>
 
 	<SiteSettingsScript />

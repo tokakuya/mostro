@@ -22,11 +22,20 @@ const {
 const reversedEpisodes = [...episodes].reverse();
 ---
 
-<details class={className}>
+<details class={className} data-episode-list>
 	<summary class={summaryClass}>{summaryLabel}</summary>
 	<div class="border-t border-base-300 p-2">
+		<input
+			type="search"
+			class="input input-sm mb-2 w-full"
+			placeholder="話数・タイトルで探す"
+			aria-label="話数・タイトルで探す"
+			autocomplete="off"
+			data-episode-search
+		/>
+		<p class="px-3 py-2 text-xs opacity-70" role="status" data-episode-empty></p>
 		<div class:list={[maxHeightClass, 'overflow-auto']}>
-			<ul class="menu menu-sm">
+			<ul class="menu menu-sm w-full">
 				{
 					reversedEpisodes.map((episode) => (
 						<li>
@@ -40,3 +49,40 @@ const reversedEpisodes = [...episodes].reverse();
 		</div>
 	</div>
 </details>
+
+<script>
+	// 全角・半角、ひらがな・カタカナの違いを無視して探せるようにそろえる
+	const normalize = (text: string) =>
+		text
+			.normalize('NFKC')
+			.toLowerCase()
+			.replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
+			.replace(/\s+/g, '');
+
+	document.querySelectorAll<HTMLElement>('[data-episode-list]').forEach((list) => {
+		const input = list.querySelector<HTMLInputElement>('[data-episode-search]');
+		const empty = list.querySelector<HTMLElement>('[data-episode-empty]');
+		if (!input || !empty) return;
+		const items = Array.from(list.querySelectorAll('li')).map((element) => ({
+			element,
+			text: normalize(element.textContent ?? ''),
+		}));
+
+		input.addEventListener('input', () => {
+			const query = normalize(input.value);
+			let found = 0;
+			for (const { element, text } of items) {
+				const match = text.includes(query);
+				element.style.display = match ? '' : 'none';
+				if (match) found++;
+			}
+			empty.textContent = found === 0 ? '見つかりませんでした' : '';
+		});
+	});
+</script>
+
+<style>
+	[data-episode-empty]:empty {
+		display: none;
+	}
+</style>

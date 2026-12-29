@@ -1,0 +1,47 @@
+---
+import type { MangaEpisode } from '../../lib/mangaData';
+
+interface Props {
+	episodes: MangaEpisode[];
+}
+
+const { episodes } = Astro.props;
+const first = episodes[0];
+---
+
+<div class="mt-3 flex flex-wrap items-center gap-2">
+	{first ? <a class="btn btn-sm btn-outline" href={`/viewer?page=${first.Index}`}>はじめから読む</a> : null}
+	<a class="btn btn-sm btn-outline min-w-0 max-w-full" data-resume-link hidden>
+		<span class="truncate" data-resume-label></span>
+	</a>
+</div>
+
+<script>
+	import { loadLastRead } from '../../lib/readingProgress';
+
+	const link = document.querySelector<HTMLAnchorElement>('[data-resume-link]');
+	const label = document.querySelector<HTMLElement>('[data-resume-label]');
+
+	function showResumeLink() {
+		const index = loadLastRead();
+		if (!link || !label || !index) return;
+		// タイトルはメニューの話一覧から引く（削除された話など、一覧にないものは出さない）
+		const href = `/viewer?page=${index}`;
+		const title = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-episode-list] a'))
+			.find((a) => a.getAttribute('href') === href)
+			?.textContent?.trim();
+		if (!title) return;
+		link.href = href;
+		label.textContent = `続きから読む：${title}`;
+		link.hidden = false;
+	}
+
+	// 「戻る」で bfcache から復元されたときも最新の位置に更新する
+	window.addEventListener('pageshow', showResumeLink);
+</script>
+
+<style>
+	[hidden] {
+		display: none;
+	}
+</style>
