@@ -2,6 +2,7 @@
 import ContentColumn from './widget/ContentColumn.astro';
 import LatestEpisodeCard from './widget/LatestEpisodeCard.astro';
 import { getMangaEpisodes } from '../lib/mangaData';
+import { LAST_READ_KEY } from '../lib/readingProgress';
 
 const episodes = getMangaEpisodes();
 
@@ -26,6 +27,7 @@ function pickHero() {
 
 const hero = pickHero();
 const latest = episodes.at(-1);
+const first = episodes[0];
 ---
 
 <ContentColumn>
@@ -55,8 +57,31 @@ const latest = episodes.at(-1);
 						includeTitle
 						buttonClass="btn btn-sm btn-primary"
 					/>
+					<div class="mt-3 flex flex-wrap items-center gap-2">
+						<a class="btn btn-sm btn-outline" href={`/viewer?page=${first.Index}`}>
+							はじめから読む
+						</a>
+						<a class="btn btn-sm btn-outline max-w-full" data-last-read data-latest={latest.Index} href="/viewer" hidden>
+							<span class="truncate" />
+						</a>
+					</div>
 				</div>
 			) : null
 		}
 	</div>
 </ContentColumn>
+
+<script is:inline define:vars={{ LAST_READ_KEY }}>
+	(() => {
+		const link = document.querySelector('a[data-last-read]');
+		if (!link) return;
+		try {
+			const saved = JSON.parse(localStorage.getItem(LAST_READ_KEY) ?? 'null');
+			// 最新話は上の「読む」ボタンと重複するので出さない
+			if (!saved?.index || !saved.label || saved.index === link.dataset.latest) return;
+			link.href = `/viewer?page=${encodeURIComponent(saved.index)}`;
+			link.querySelector('span').textContent = `続きから読む（${saved.label}）`;
+			link.hidden = false;
+		} catch {}
+	})();
+</script>
