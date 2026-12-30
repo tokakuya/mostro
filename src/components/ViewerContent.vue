@@ -4,13 +4,21 @@
       <button class="btn-nav" type="button" @click="beforeContent">▲前のお話▲</button>
     </div>
 
-    <div v-for="{ index: i, page } in visiblePages" :key="`ep-${i}`" class="episode-block">
+    <div
+      v-for="{ index: i, page } in visiblePages"
+      :key="`ep-${i}`"
+      ref="blocks"
+      class="episode-block"
+      :data-episode-index="i"
+    >
       <img
         v-for="(name, j) in page.ImageUrl"
         :key="`img-${i}-${j}`"
         :src="toImageSrc(page, name)"
         :data-fallback-src="toFallbackImageSrc(page, name)"
-        :alt="`第${page.Index}話 ${page.Title}`"
+        :alt="formatEpisodeLabel(page, { includeTitle: true })"
+        :width="page.ImageSize[j]?.[0]"
+        :height="page.ImageSize[j]?.[1]"
         class="img4koma"
         :loading="i === range.max ? 'eager' : 'lazy'"
         decoding="async"
@@ -27,13 +35,25 @@
       >
         ▼続きを表示▼
       </button>
+      <p v-else class="viewer-end">最新話まで読みました。<a href="/">TOPへ戻る</a></p>
     </div>
+
+    <nav v-if="currentPage" class="viewer-bar" aria-label="話の移動">
+      <a v-if="prevPage" :href="episodeHref(prevPage)" rel="prev">‹ 前の話</a>
+      <span v-else aria-hidden="true"></span>
+      <span class="viewer-bar-label">{{ formatEpisodeLabel(currentPage, { includeTitle: true }) }}</span>
+      <a v-if="nextPage" :href="episodeHref(nextPage)" rel="next">次の話 ›</a>
+      <span v-else aria-hidden="true"></span>
+    </nav>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { formatEpisodeLabel } from '../lib/episodeLabel';
 import type { MangaEpisode } from '../lib/mangaData';
+import { saveLastRead, setEpisodeTitle } from '../lib/readingProgress';
+import { findEpisodeByPage, hasPageParam, readPageParamFromLocation } from '../lib/viewerPage';
 
 function debounce<T extends (...args: any[]) => void>(fn: T, wait: number) {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -43,18 +63,19 @@ function debounce<T extends (...args: any[]) => void>(fn: T, wait: number) {
   };
 }
 
-const props = withDefaults(
-  defineProps<{
-    mangaEpisodes: MangaEpisode[];
-    initialPage?: string;
-  }>(),
-  {
-    initialPage: '1',
-  },
-);
+const props = defineProps<{
+  mangaEpisodes: MangaEpisode[];
+}>();
 
 const pages = computed(() => props.mangaEpisodes ?? []);
-const visibleIndices = ref<number[]>(createInitialIndices(resolvePageParam(), pages.value));
+const visibleIndices = ref<number[]>([initialIndex()]);
+
+/** いま読んでいる話。スクロールに合わせて更新する */
+const currentIndex = ref(visibleIndices.value[0]);
+const blocks = ref<HTMLElement[]>([]);
+const currentPage = computed(() => pages.value[currentIndex.value]);
+const prevPage = computed(() => pages.value[currentIndex.value - 1]);
+const nextPage = computed(() => pages.value[currentIndex.value + 1]);
 
 const range = computed(() => {
   if (visibleIndices.value.length === 0) {
@@ -140,6 +161,7 @@ function addContent(step = 1) {
 function beforeContent() {
   if (pages.value.length === 0 || !canShowBefore.value) return;
   visibleIndices.value.unshift(range.value.min - 1);
+  nextTick(updateCurrentIndex);
 }
 
 function bottomVisible() {
@@ -150,18 +172,51 @@ function bottomVisible() {
 }
 
 const onScroll = debounce(() => {
+  if (!mounted) return;
+  updateCurrentIndex();
   if (bottomVisible()) addContent();
 }, 200);
 
-onMounted(() => window.addEventListener('scroll', onScroll, { passive: true }));
-onUnmounted(() => window.removeEventListener('scroll', onScroll));
+/** 画面の中央より上から始まっている最後の話を「いま読んでいる話」とみなす */
+function updateCurrentIndex() {
+  const middle = window.innerHeight / 2;
+  const started = blocks.value
+    .filter((el) => el.getBoundingClientRect().top <= middle)
+    .map((el) => Number(el.dataset.episodeIndex));
+  currentIndex.value = started.length > 0 ? Math.max(...started) : range.value.min;
+}
 
-watch(
-  () => props.initialPage,
-  () => {
-    visibleIndices.value = createInitialIndices(resolvePageParam(), pages.value);
-  },
-);
+let mounted = false;
+let previousScrollRestoration: ScrollRestoration = 'auto';
+
+onMounted(() => {
+  mounted = true;
+  // 再読み込み時は URL の話を先頭から表示する。以前のスクロール量を復元すると別の話へ飛んでしまう
+  previousScrollRestoration = window.history.scrollRestoration;
+  window.history.scrollRestoration = 'manual';
+  window.addEventListener('scroll', onScroll, { passive: true });
+
+  if (!currentPage.value) return;
+  setEpisodeTitle(currentPage.value);
+  if (hasPageParam()) saveLastRead(currentPage.value);
+});
+onUnmounted(() => {
+  mounted = false;
+  window.history.scrollRestoration = previousScrollRestoration;
+  window.removeEventListener('scroll', onScroll);
+});
+
+// 読み進めた位置を URL・タブ名・「続きから読む」に反映する
+watch(currentPage, (page) => {
+  if (!page) return;
+  window.history.replaceState(window.history.state, '', episodeHref(page));
+  setEpisodeTitle(page);
+  saveLastRead(page);
+});
+
+function episodeHref(page: MangaEpisode) {
+  return `/viewer?page=${encodeURIComponent(String(page.Index))}`;
+}
 
 function toImageSrc(page: MangaEpisode, filename: string) {
   if (isAbsoluteImageUrl(filename)) return filename;
@@ -212,29 +267,9 @@ defineOptions({
   name: 'ViewerContent',
 });
 
-function createInitialIndices(page: string, episodes: MangaEpisode[]) {
-  if (episodes.length === 0) return [0];
-
-  const pageInt = Number.parseInt(page, 10);
-
-  if (page === 'latest') {
-    return [episodes.length - 1];
-  }
-
-  if (Number.isFinite(pageInt) && pageInt > 0) {
-    const idx = episodes.findIndex((v) => String(v.Index) === page);
-    return [idx >= 0 ? idx : 0];
-  }
-
-  return [0];
-}
-
-function resolvePageParam(): string {
-  if (typeof window !== 'undefined') {
-    const fromUrl = new URLSearchParams(window.location.search).get('page');
-    if (fromUrl) return fromUrl;
-  }
-  return props.initialPage;
+function initialIndex() {
+  const episode = findEpisodeByPage(readPageParamFromLocation(), pages.value);
+  return episode ? pages.value.indexOf(episode) : 0;
 }
 </script>
 
@@ -265,6 +300,42 @@ function resolvePageParam(): string {
   padding: 4px 10px;
   font-size: 12px;
   cursor: pointer;
+}
+
+.viewer-end {
+  font-size: 14px;
+}
+
+.viewer-end a {
+  text-decoration: underline;
+}
+
+.viewer-bar {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) 5.5rem;
+  align-items: center;
+  border-top: 1px solid var(--color-base-300);
+  background: var(--color-base-100);
+  padding-bottom: env(safe-area-inset-bottom);
+  font-size: 14px;
+}
+
+.viewer-bar a {
+  padding: 12px;
+  white-space: nowrap;
+}
+
+.viewer-bar a[rel='next'] {
+  text-align: right;
+}
+
+.viewer-bar-label {
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>
 

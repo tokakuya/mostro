@@ -5,6 +5,8 @@
         <img
           :src="src"
           :alt="`${episode.Title} ${index + 1}`"
+          :width="episode.ImageSize[index]?.[0]"
+          :height="episode.ImageSize[index]?.[1]"
           decoding="async"
           loading="eager"
         /><br v-if="index < episode.ImageUrl.length - 1" />
@@ -14,9 +16,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import type { MangaEpisode } from '../lib/mangaData';
-import { findEpisodeByPage, readPageParamFromLocation } from '../lib/viewerPage';
+import { saveLastRead, setEpisodeTitle } from '../lib/readingProgress';
+import { findEpisodeByPage, hasPageParam, readPageParamFromLocation } from '../lib/viewerPage';
 
 const props = defineProps<{
   mangaEpisodes: MangaEpisode[];
@@ -25,6 +28,16 @@ const props = defineProps<{
 const pageParam = ref(readPageParamFromLocation());
 const pages = computed(() => props.mangaEpisodes ?? []);
 const episode = computed(() => findEpisodeByPage(pageParam.value, pages.value));
+
+watch(
+  episode,
+  (current) => {
+    if (!current) return;
+    setEpisodeTitle(current);
+    if (hasPageParam()) saveLastRead(current);
+  },
+  { immediate: true },
+);
 
 function syncPageParam() {
   pageParam.value = readPageParamFromLocation();

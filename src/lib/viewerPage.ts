@@ -18,3 +18,8 @@ export function readPageParamFromLocation(): string {
 	if (typeof window === 'undefined') return '1';
 	return new URLSearchParams(window.location.search).get('page') ?? '1';
 }
+
+/** 話数を指定して開いたか（/viewer だけで開いた場合は false） */
+export function hasPageParam(): boolean {
+	return Boolean(new URLSearchParams(window.location.search).get('page'));
+}
