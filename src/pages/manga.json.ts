@@ -4,7 +4,10 @@ import { getMangaEpisodes } from '../lib/mangaData';
 export const prerender = true;
 
 export const GET: APIRoute = () => {
-	return new Response(JSON.stringify(getMangaEpisodes()), {
+	// 公開データの形は変えない（ImageSize はビューアー用）
+	const episodes = getMangaEpisodes().map(({ Index, Title, ImageUrl }) => ({ Index, Title, ImageUrl }));
+
+	return new Response(JSON.stringify(episodes), {
 		headers: {
 			'Content-Type': 'application/json; charset=utf-8',
 		},

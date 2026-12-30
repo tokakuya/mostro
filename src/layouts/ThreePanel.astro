@@ -45,6 +45,7 @@ const hasDrawer = Astro.slots.has('drawer');
 ---
 
 <Layout title={pageTitle} description={description} image={image}>
+	<slot name="page-data" />
 	<div class="site-modern min-h-screen bg-base-100">
 		<!-- Desktop: left sidebar + expanded content -->
 		<div class="hidden lg:block">
@@ -108,7 +109,7 @@ const hasDrawer = Astro.slots.has('drawer');
 				</div>
 
 				<div class="drawer-side">
-					<label for={drawerId} aria-label="close sidebar" class="drawer-overlay"></label>
+					<label for={drawerId} aria-label="メニューを閉じる" class="drawer-overlay"></label>
 					<div class="min-h-full w-80 bg-base-100 p-4">
 						{
 							hasDrawer ? (
@@ -120,7 +121,6 @@ const hasDrawer = Astro.slots.has('drawer');
 									<EpisodeList
 										episodes={episodes}
 										summaryLabel="話数"
-										showTitle={false}
 										maxHeightClass="max-h-[50vh]"
 										class="mt-6 border border-base-300 bg-base-100"
 										summaryClass="cursor-pointer select-none px-4 py-3 text-sm font-semibold"
