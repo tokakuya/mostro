@@ -34,12 +34,12 @@ const reversedEpisodes = [...episodes].reverse();
 			data-episode-search
 		/>
 		<p class="px-3 py-2 text-xs opacity-70" role="status" data-episode-empty></p>
-		<div class:list={[maxHeightClass, 'overflow-auto']}>
+		<div class:list={[maxHeightClass, 'overflow-auto']} data-episode-scroll>
 			<ul class="menu menu-sm w-full">
 				{
 					reversedEpisodes.map((episode) => (
 						<li>
-							<a href={`/viewer?page=${episode.Index}`}>
+							<a href={`/viewer?page=${episode.Index}`} data-episode-page={episode.Index}>
 								{formatEpisodeLabel(episode, { includeTitle: showTitle })}
 							</a>
 						</li>
@@ -59,7 +59,45 @@ const reversedEpisodes = [...episodes].reverse();
 			.replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
 			.replace(/\s+/g, '');
 
-	document.querySelectorAll<HTMLElement>('[data-episode-list]').forEach((list) => {
+	/** いま読んでいる話に印を付け、一覧の中央に見えるようにする */
+	const showCurrent = (list: HTMLElement) => {
+		// ビューアーは読み進めると URL を書き換えるので、一覧を開くたびに読み直す
+		const page =
+			window.location.pathname.replace(/\/$/, '') === '/viewer'
+				? new URLSearchParams(window.location.search).get('page')
+				: null;
+		let current: HTMLElement | undefined;
+		list.querySelectorAll<HTMLElement>('[data-episode-page]').forEach((link) => {
+			const isCurrent = link.dataset.episodePage === page;
+			link.classList.toggle('menu-active', isCurrent);
+			if (isCurrent) {
+				link.setAttribute('aria-current', 'page');
+				current = link;
+			} else {
+				link.removeAttribute('aria-current');
+			}
+		});
+
+		// scrollIntoView はページ本体まで動かしてしまうため、一覧の中だけをスクロールする
+		const scroller = list.querySelector<HTMLElement>('[data-episode-scroll]');
+		// 検索で隠れているときや、メニューが閉じているときは位置を測れない
+		if (!current?.offsetParent || !scroller) return;
+		const offset = current.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+		scroller.scrollTop += offset - (scroller.clientHeight - current.offsetHeight) / 2;
+	};
+
+	document.querySelectorAll<HTMLDetailsElement>('[data-episode-list]').forEach((list) => {
+		list.addEventListener('toggle', () => {
+			if (list.open) showCurrent(list);
+		});
+		// スマホのメニューは一覧を開いたまま閉じられるので、開き直したときにも更新する
+		list
+			.closest('.drawer')
+			?.querySelector('.drawer-toggle')
+			?.addEventListener('change', () => {
+				if (list.open) showCurrent(list);
+			});
+
 		const input = list.querySelector<HTMLInputElement>('[data-episode-search]');
 		const empty = list.querySelector<HTMLElement>('[data-episode-empty]');
 		if (!input || !empty) return;
