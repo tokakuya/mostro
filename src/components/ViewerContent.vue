@@ -12,17 +12,18 @@
       :data-episode-index="i"
     >
       <img
-        v-for="(name, j) in page.ImageUrl"
+        v-for="(src, j) in page.ImageUrl"
         :key="`img-${i}-${j}`"
-        :src="toImageSrc(page, name)"
-        :data-fallback-src="toFallbackImageSrc(page, name)"
+        :sizes="IMAGE_SIZES"
+        :srcset="page.ImageSrcSet[j]"
+        :src="src"
         :alt="formatEpisodeLabel(page, { includeTitle: true })"
         :width="page.ImageSize[j]?.[0]"
         :height="page.ImageSize[j]?.[1]"
         class="img4koma"
         :loading="i === range.max ? 'eager' : 'lazy'"
         decoding="async"
-        @error="onImageError"
+        @error="useOriginalImage"
       />
     </div>
 
@@ -51,8 +52,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { formatEpisodeLabel } from '../lib/episodeLabel';
-import type { MangaEpisode } from '../lib/mangaData';
+import type { MangaEpisode, ViewerEpisode } from '../lib/mangaData';
 import { saveLastRead, setEpisodeTitle } from '../lib/readingProgress';
+import { useOriginalImage } from '../lib/viewerImage';
 import { findEpisodeByPage, hasPageParam, readPageParamFromLocation } from '../lib/viewerPage';
 
 function debounce<T extends (...args: any[]) => void>(fn: T, wait: number) {
@@ -64,8 +66,11 @@ function debounce<T extends (...args: any[]) => void>(fn: T, wait: number) {
 }
 
 const props = defineProps<{
-  mangaEpisodes: MangaEpisode[];
+  mangaEpisodes: ViewerEpisode[];
 }>();
+
+/** 画像の表示幅。ContentColumn の最大幅に合わせる */
+const IMAGE_SIZES = '(min-width: 820px) 820px, 100vw';
 
 const pages = computed(() => props.mangaEpisodes ?? []);
 const visibleIndices = ref<number[]>([initialIndex()]);
@@ -120,18 +125,14 @@ function preloadEpisodeByIndex(index: number) {
 
   preloadedEpisodeIndices.add(index);
 
-  for (const name of page.ImageUrl) {
+  page.ImageUrl.forEach((src, i) => {
     const img = new Image();
     img.decoding = 'async';
-    const primary = toImageSrc(page, name);
-    const fallback = toFallbackImageSrc(page, name);
-    img.onerror = () => {
-      if (!fallback) return;
-      const fallbackUrl = new URL(fallback, window.location.origin).href;
-      if (img.src !== fallbackUrl) img.src = fallback;
-    };
-    img.src = primary;
-  }
+    // 表示時と同じ候補が選ばれるよう、src より先に指定する
+    img.sizes = IMAGE_SIZES;
+    img.srcset = page.ImageSrcSet[i];
+    img.src = src;
+  });
 }
 
 function schedulePreloadNextEpisode() {
@@ -216,51 +217,6 @@ watch(currentPage, (page) => {
 
 function episodeHref(page: MangaEpisode) {
   return `/viewer?page=${encodeURIComponent(String(page.Index))}`;
-}
-
-function toImageSrc(page: MangaEpisode, filename: string) {
-  if (isAbsoluteImageUrl(filename)) return filename;
-  const { deployPath } = buildImagePaths(page, filename);
-  return deployPath;
-}
-
-function toFallbackImageSrc(page: MangaEpisode, filename: string) {
-  if (isAbsoluteImageUrl(filename)) return filename;
-  const { devPath } = buildImagePaths(page, filename);
-  return devPath;
-}
-
-function isAbsoluteImageUrl(path: string) {
-  return path.startsWith('/') || path.startsWith('http://') || path.startsWith('https://');
-}
-
-function buildImagePaths(page: MangaEpisode, filename: string) {
-  const folder = encodeURIComponent(`${page.Index}_${page.Title}`);
-  const file = encodeURIComponent(filename);
-  const deploy = `/manga/${folder}/${file}`;
-  const dev = `/src/assets/manga/${folder}/${file}`;
-
-  // dev中は /src/assets/manga を優先、build後は /manga を優先
-  const primary = import.meta.env.DEV ? dev : deploy;
-  const fallback = import.meta.env.DEV ? deploy : dev;
-
-  return {
-    deployPath: primary,
-    devPath: fallback,
-  };
-}
-
-function onImageError(event: Event) {
-  const img = event.currentTarget as HTMLImageElement | null;
-  if (!img) return;
-
-  const fallback = img.dataset.fallbackSrc;
-  if (!fallback) return;
-
-  const currentPath = new URL(img.src, window.location.origin).pathname;
-  if (currentPath === fallback) return;
-
-  img.src = fallback;
 }
 
 defineOptions({

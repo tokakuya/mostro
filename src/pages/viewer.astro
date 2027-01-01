@@ -2,10 +2,10 @@
 import ContentColumn from '../components/widget/ContentColumn.astro';
 import ThreePanel from '../layouts/ThreePanel.astro';
 import ViewerIsland from '../components/ViewerIsland.vue';
-import { getMangaEpisodes } from '../lib/mangaData';
+import { getViewerEpisodes } from '../lib/mangaData';
 
 // </script> などでタグが閉じないよう < をエスケープして1度だけ埋め込む
-const mangaJson = JSON.stringify(getMangaEpisodes()).replaceAll('<', '\\u003c');
+const mangaJson = JSON.stringify(await getViewerEpisodes()).replaceAll('<', '\\u003c');
 ---
 
 <ThreePanel

@@ -3,12 +3,15 @@
     <p v-if="episode">
       <template v-for="(src, index) in episode.ImageUrl" :key="`${episode.Index}-${index}`">
         <img
+          :sizes="`min(100vw, ${episode.ImageSize[index]?.[0]}px)`"
+          :srcset="episode.ImageSrcSet[index]"
           :src="src"
           :alt="`${episode.Title} ${index + 1}`"
           :width="episode.ImageSize[index]?.[0]"
           :height="episode.ImageSize[index]?.[1]"
           decoding="async"
           loading="eager"
+          @error="useOriginalImage"
         /><br v-if="index < episode.ImageUrl.length - 1" />
       </template>
     </p>
@@ -17,12 +20,13 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import type { MangaEpisode } from '../lib/mangaData';
+import type { ViewerEpisode } from '../lib/mangaData';
 import { saveLastRead, setEpisodeTitle } from '../lib/readingProgress';
+import { useOriginalImage } from '../lib/viewerImage';
 import { findEpisodeByPage, hasPageParam, readPageParamFromLocation } from '../lib/viewerPage';
 
 const props = defineProps<{
-  mangaEpisodes: MangaEpisode[];
+  mangaEpisodes: ViewerEpisode[];
 }>();
 
 const pageParam = ref(readPageParamFromLocation());

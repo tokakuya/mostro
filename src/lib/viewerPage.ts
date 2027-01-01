@@ -1,10 +1,10 @@
 import type { MangaEpisode } from './mangaData';
 
 /** URL の ?page= パラメータからエピソードを解決する */
-export function findEpisodeByPage(
+export function findEpisodeByPage<T extends MangaEpisode>(
 	page: string | null | undefined,
-	episodes: MangaEpisode[],
-): MangaEpisode | undefined {
+	episodes: T[],
+): T | undefined {
 	if (episodes.length === 0) return undefined;
 	if (!page || page === '') return episodes[0];
 

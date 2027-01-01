@@ -6,7 +6,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue';
-import type { MangaEpisode } from '../lib/mangaData';
+import type { ViewerEpisode } from '../lib/mangaData';
 import ViewerContent from './ViewerContent.vue';
 import VintageViewerContent from './VintageViewerContent.vue';
 
@@ -19,7 +19,7 @@ const props = defineProps<{ variant: 'modern' | 'vintage' }>();
 const viewer = computed(() => (props.variant === 'vintage' ? VintageViewerContent : ViewerContent));
 const root = ref<HTMLElement>();
 const active = ref(false);
-const episodes = shallowRef<MangaEpisode[]>([]);
+const episodes = shallowRef<ViewerEpisode[]>([]);
 let observer: ResizeObserver | undefined;
 
 function updateActive() {
