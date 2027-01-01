@@ -177,6 +177,20 @@ const onScroll = debounce(() => {
   if (bottomVisible()) addContent();
 }, 200);
 
+/** ← → キーで、下のバーと同じ向きに前後の話へ移る */
+function onKeydown(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.repeat || event.isComposing) return;
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  // 話の検索欄などでの操作は邪魔しない
+  if (event.target instanceof Element && event.target.closest('input, textarea, select')) return;
+
+  const page =
+    event.key === 'ArrowLeft' ? prevPage.value : event.key === 'ArrowRight' ? nextPage.value : undefined;
+  if (!page) return;
+  event.preventDefault();
+  window.location.assign(episodeHref(page));
+}
+
 /** 画面の中央より上から始まっている最後の話を「いま読んでいる話」とみなす */
 function updateCurrentIndex() {
   const middle = window.innerHeight / 2;
@@ -195,6 +209,7 @@ onMounted(() => {
   previousScrollRestoration = window.history.scrollRestoration;
   window.history.scrollRestoration = 'manual';
   window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('keydown', onKeydown);
 
   if (!currentPage.value) return;
   setEpisodeTitle(currentPage.value);
@@ -204,6 +219,7 @@ onUnmounted(() => {
   mounted = false;
   window.history.scrollRestoration = previousScrollRestoration;
   window.removeEventListener('scroll', onScroll);
+  window.removeEventListener('keydown', onKeydown);
 });
 
 // 読み進めた位置を URL・タブ名・「続きから読む」に反映する
