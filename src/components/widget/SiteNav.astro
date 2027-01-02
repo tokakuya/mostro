@@ -8,7 +8,7 @@ interface Props {
 const { class: className = '' } = Astro.props;
 ---
 
-<nav class:list={["menu border border-base-300 bg-base-100", className]}>
+<nav class:list={["menu w-full border border-base-300 bg-base-100", className]}>
 	<ul class="menu-sm">
 		{
 			siteLinks.map((link) => (

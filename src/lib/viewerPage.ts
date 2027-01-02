@@ -23,3 +23,9 @@ export function readPageParamFromLocation(): string {
 export function hasPageParam(): boolean {
 	return Boolean(new URLSearchParams(window.location.search).get('page'));
 }
+
+/** ?page= で指定された話が存在しないか（指定なしと latest は存在する扱い） */
+export function isUnknownPage(page: string, episodes: Pick<MangaEpisode, 'Index'>[]): boolean {
+	if (!page || page === 'latest') return false;
+	return !episodes.some((episode) => String(episode.Index) === page);
+}
